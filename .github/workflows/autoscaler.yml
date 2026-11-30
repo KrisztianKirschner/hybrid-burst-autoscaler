@@ -75,7 +75,7 @@ jobs:
 
       - name: Docker Scout
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: docker/scout-action@e7e2a72bf1485d10a58f30696b6c513b261ce4fa # v1.29.0
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
           command: cves
           # PRs: image only loaded locally; main: image was pushed to GHCR
@@ -90,7 +90,7 @@ jobs:
 
       - name: Upload Scout SARIF
         if: hashFiles('scout.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: scout.sarif
           category: scout-hba-autoscaler
