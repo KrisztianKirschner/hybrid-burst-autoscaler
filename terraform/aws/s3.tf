@@ -6,6 +6,10 @@ locals {
 resource "aws_s3_bucket" "workload" {
   bucket = local.workload_bucket
 
+  # Lets a destroy delete the bucket with its objects in it. Must be applied before the destroy
+  # runs, because Terraform reads it from the state (docs/teardown.md)
+  force_destroy = true
+
   tags = {
     Name = local.workload_bucket
   }
