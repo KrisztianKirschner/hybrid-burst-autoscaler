@@ -1,0 +1,123 @@
+name: Teardown
+
+# Destroys one Terraform root. Started by hand only; read docs/teardown.md first.
+# It can only delete what is in that root's state, so other things in the AWS account are safe.
+on:
+  workflow_dispatch:
+    inputs:
+      root:
+        description: What to tear down (aws first, then proxmox)
+        type: choice
+        options: [aws, proxmox]
+        required: true
+      action:
+        description: plan only shows what would be deleted
+        type: choice
+        options: [plan, destroy]
+        default: plan
+        required: true
+      saved:
+        description: Everything I want to keep is saved (docs/teardown.md §2)
+        type: boolean
+        default: false
+      confirm:
+        description: To destroy, type destroy-aws or destroy-proxmox
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  teardown:
+    runs-on: ['self-hosted']
+    # Both environments accept only main
+    environment: ${{ inputs.root }}
+    permissions:
+      contents: read
+      actions: write # disables the apply pipelines, see below
+    # The group of the apply jobs: never at the same time as an apply, never cancelled halfway
+    concurrency:
+      group: terraform-${{ inputs.root }}-apply
+      cancel-in-progress: false
+    env:
+      AWS_ACCESS_KEY_ID: ${{ inputs.root == 'aws' && secrets.TERRAFORM_AWS_ACCESS_KEY_ID || secrets.TERRAFORM_STATE_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ inputs.root == 'aws' && secrets.TERRAFORM_AWS_SECRET_ACCESS_KEY || secrets.TERRAFORM_STATE_AWS_SECRET_ACCESS_KEY }}
+      TF_VAR_PROXMOX_ENDPOINT: ${{ inputs.root == 'proxmox' && secrets.PROXMOX_ENDPOINT || '' }}
+      TF_VAR_PROXMOX_API_TOKEN: ${{ inputs.root == 'proxmox' && secrets.PROXMOX_API_TOKEN || '' }}
+      TF_VAR_ssh_public_key: ${{ inputs.root == 'proxmox' && vars.SSH_PUBLIC_KEY || '' }}
+    defaults:
+      run:
+        working-directory: terraform/${{ inputs.root }}
+    steps:
+      - name: Check the confirmation
+        if: inputs.action == 'destroy'
+        working-directory: .
+        env:
+          ROOT: ${{ inputs.root }}
+          SAVED: ${{ inputs.saved }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "destroy-$ROOT" ]; then
+            echo "::error::To destroy, type destroy-$ROOT in the confirm field"
+            exit 1
+          fi
+          if [ "$SAVED" != "true" ]; then
+            echo "::error::Save what you want to keep first (docs/teardown.md §2), then tick saved"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - run: terraform init
+      - run: terraform plan -destroy -lock-timeout=5m -no-color -out=tfplan
+
+      # A later merge that touches terraform/ (a Dependabot bump is enough) would run apply and
+      # create everything again. Re-enable them in the Actions tab to come back
+      - name: Disable the pipelines that would recreate it
+        if: inputs.action == 'destroy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROOT: ${{ inputs.root }}
+        run: |
+          workflows="terraform-$ROOT.yml"
+          if [ "$ROOT" = "proxmox" ]; then
+            workflows="$workflows ansible.yml"
+          fi
+          for workflow in $workflows; do
+            curl -fsS -X PUT \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/disable"
+            echo "disabled $workflow"
+          done
+
+      - name: Destroy
+        if: inputs.action == 'destroy'
+        run: terraform apply -lock-timeout=5m -no-color tfplan
+
+      - name: Check that nothing is left in the state
+        if: inputs.action == 'destroy'
+        run: |
+          left=$(terraform state list)
+          if [ -n "$left" ]; then
+            echo "::error::Still in the state:"
+            echo "$left"
+            exit 1
+          fi
+          echo "The state is empty"
+
+      - if: always()
+        working-directory: .
+        run: rm -f "terraform/${{ inputs.root }}/tfplan"
