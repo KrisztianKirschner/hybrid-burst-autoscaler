@@ -70,6 +70,9 @@ resource "aws_iam_role_policy" "burst_node" {
 # so it can't use an instance role. One user for both: only one cluster runs at a time
 resource "aws_iam_user" "burst_controller" {
   name = "hba-burst-controller"
+
+  # Its access key was created by hand, and AWS refuses to delete a user that still has one
+  force_destroy = true
 }
 
 data "aws_iam_policy_document" "burst_controller" {
