@@ -220,7 +220,7 @@ The node's user data, in order:
 |---|---|
 | The node never joins (cloud-init error, wrong token) | It is terminated after `max_node_provision_time`, so it can't bill for hours without doing work |
 | A joined node goes down (tunnel or instance failure) | If it stays down for `scale_down_unneeded_time`, its instance is terminated without draining, because tasks on a dead node can't stop cleanly. Swarm has already rescheduled them. |
-| The controller crashes with nodes up | The nodes keep working, but nothing removes them. Backstops: ASG `max_size` 2, the AWS billing alert, and a teardown step that sets the desired capacity to 0 (**still open:** a manual workflow on the Pi or a script) |
+| The controller crashes with nodes up | The nodes keep working, but nothing removes them. Backstops: ASG `max_size` 2, the AWS billing alert, and the manual `teardown.yml` workflow, which removes the whole AWS side ([teardown.md](teardown.md)) |
 | Flapping between adding and removing | Prevented by the replicas' 300 s stabilization window and `scale_down_unneeded_time` |
 | AWS can't launch (capacity, quota) | The ASG retries in the other zones. The tasks stay `Pending`, which is visible in Grafana. |
 | The worker loses a job when a node is drained | It doesn't: the worker finishes its current job on SIGTERM within the 30 s grace period |
@@ -260,7 +260,6 @@ The decision function has no orchestrator-specific code, so both orchestrators b
 
 ## 11. Open points
 
-- **Teardown:** a manual workflow on the Pi or a local script.
 - **Burst nodes have no host metrics** (no node_exporter on them), so the CPU panels miss them.
 - **Two copies of the policy** (`stacks/swarm/` and `stacks/k8s/`): a change must go into both.
 
