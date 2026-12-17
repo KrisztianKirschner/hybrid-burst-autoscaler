@@ -1,6 +1,6 @@
 # Source image set
 
-The images every job processes: ESA/Webb images, normalised to exactly **5472 × 3648** (3:2, 20 MP), JPEG q90, no metadata. The files are not in git (about 25 MB). They live under `src/img-01.jpg` … `src/img-07.jpg` in **both** buckets named `hybrid-burst-data`: RustFS on `obs-01` for the on-prem workers, and S3 in AWS for the burst workers ("storage follows the worker"). Both must hold the same files, or the two tiers would process different images.
+The images every job processes: ESA/Webb images, normalised to exactly **5472 × 3648** (3:2, 20 MP), JPEG q90, no metadata. The files of set v2 are in [`v2/`](v2/) (about 25 MB), added on 2026-12-17 when the buckets were deleted; their SHA-256 values match `credits-v2.csv`. While the lab ran, they lived under `src/img-01.jpg` … `src/img-07.jpg` in **both** buckets named `hybrid-burst-data`: RustFS on `obs-01` for the on-prem workers, and S3 in AWS for the burst workers ("storage follows the worker"). Both must hold the same files, or the two tiers would process different images.
 
 **Current set: v2** (7 images, all used). `loadtest/calibrate.py` records the set version with every job (`SOURCE_SET`), so measurements on different sets are never mixed.
 
@@ -10,6 +10,7 @@ The images every job processes: ESA/Webb images, normalised to exactly **5472 ×
 
 | File | Contents |
 |---|---|
+| `v2/img-01.jpg` … `img-07.jpg` | the current set, exactly as the measured runs processed it |
 | `make-source-set.ps1` | builds the set from the downloaded originals (Windows PowerShell, `System.Drawing`, no extra installs); its default `-Names` is the current set |
 | `credits-v2.csv` | the current set: original file, source page, crop window, size, SHA-256; the `credit` column is the credit line from each source page (filled in on 2026-10-23) |
 | `credits-v1.csv` | the previous set, kept because the v0 and v1 calibration data were measured on it |
