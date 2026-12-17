@@ -47,6 +47,15 @@ Each job converts one large image, which keeps one CPU busy for a few seconds. T
 
 *One Kubernetes run in Grafana: the queue grows, two AWS nodes (`burst-…`) join, their throughput adds to our own, and the queue stops growing and drains.*
 
+<details>
+<summary>The same run: job time, queue wait and CPU</summary>
+
+![Grafana: job duration on-prem and on AWS, queue wait, CPU busy and CPU steal per node](docs/images/k8s-burst-run-3-details.png)
+
+*Our three worker nodes run at 100 % CPU for the whole overload, while the control node stays low. Jobs on AWS take slightly longer than on our own hardware. CPU steal stays near zero, so the host wasn't overloaded.*
+
+</details>
+
 **1. Bursting works on both, for about 5 cents per peak.** More than half of that is paid after the work is done, while the scale-down rules wait. The policy sets the bill, not the orchestrator.
 
 **2. Half of the difference was plumbing.** Without bursting, Kubernetes' queue peaked 8 % higher. About half of that came from how old the queue signal was: Swarm's was 4 to 8 seconds late, so it started one worker too many, which happened to be needed when the load rose. Reacting faster wasn't better here. The other half came from jobs running about 2.5 % slower on the Kubernetes nodes, and we didn't find out why.
