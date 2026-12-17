@@ -33,3 +33,5 @@ app/dev-images/
 analysis/.venv/
 
 __pycache__/
+
+.vscode
